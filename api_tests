@@ -1,0 +1,17 @@
+
+curl -X POST https://n7gqmbeylh.execute-api.ap-southeast-2.amazonaws.com/Prod/signup -H "Content-Type: application/json" -d '{
+  "email": "demo@example.com","password": "MyStrongPassword123"}'
+
+{"message": "User created successfully", "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJleHAiOjE3NjIzMzE5MDZ9.LLvqLJMfCkX5yvuhOj5cajvoCTGht3PM4BqQ4lG2b7I"}
+
+
+
+
+
+curl -X POST https://n7gqmbeylh.execute-api.ap-southeast-2.amazonaws.com/Prod/signin -H "Content-Type: application/json" -d '{
+    "email":"demo@example.com","password":"MyStrongPassword123"}'
+
+{"message": "Login successful", "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6ImRlbW9AZXhhbXBsZS5jb20iLCJleHAiOjE3NjIzMzI4Mjd9.5K-ntUIbtic9BcUfjdMdxigrOLCQQGyGhPZJim_pbUo", "success": true}
+
+
+

@@ -1,0 +1,195 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: LifetimeGPS Backend - Lambda + API Gateway + DynamoDB (Users + Captchas
+  + SES + Quiz + Recommendations)
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Environment:
+      Variables:
+        USERS_TABLE:
+          Ref: UsersTable
+        CAPTCHAS_TABLE:
+          Ref: CaptchasTable
+        QUIZ_TABLE:
+          Ref: QuizAnswersTable
+        RECOMMENDATIONS_TABLE:
+          Ref: RecommendationsTable
+        JWT_SECRET: supersecretkey
+        JWT_EXP_SECONDS: '3600'
+        CAPTCHA_TTL_SECONDS: '300'
+        SES_REGION: ap-southeast-2
+        SES_SENDER: lifetimegps.noreply@gmail.com
+        RESET_LINK_BASE: https://lifetimegps.com/reset-password
+        RECOMMEND_API: https://adiqcahg1l.execute-api.ap-southeast-2.amazonaws.com/Prod/recommend
+        RECOMMEND_API_KEY: '!@sAm(*&2cKi)37Gh86*(&)VidA34*$#34ReZavb%Gnm*'
+Resources:
+  LifetimeGPSApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: LifetimeGPSApi
+      StageName: Prod
+      Cors:
+        AllowMethods: '''OPTIONS,GET,POST'''
+        AllowHeaders: '''Content-Type,Authorization'''
+        AllowOrigin: '''*'''
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: Users
+      AttributeDefinitions:
+      - AttributeName: email
+        AttributeType: S
+      KeySchema:
+      - AttributeName: email
+        KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+  CaptchasTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: Captchas
+      AttributeDefinitions:
+      - AttributeName: captcha_id
+        AttributeType: S
+      KeySchema:
+      - AttributeName: captcha_id
+        KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+      TimeToLiveSpecification:
+        Enabled: true
+        AttributeName: expires_at
+  QuizAnswersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: QuizAnswers
+      AttributeDefinitions:
+      - AttributeName: email
+        AttributeType: S
+      KeySchema:
+      - AttributeName: email
+        KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+  RecommendationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: Recommendations
+      AttributeDefinitions:
+      - AttributeName: email
+        AttributeType: S
+      KeySchema:
+      - AttributeName: email
+        KeyType: HASH
+      BillingMode: PAY_PER_REQUEST
+  AuthLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: LifetimeGPSAuth
+      Handler: lambda_function.lambda_handler
+      CodeUri: AuthLambda
+      Policies:
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: UsersTable
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: CaptchasTable
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: QuizAnswersTable
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: RecommendationsTable
+      - Statement:
+          Effect: Allow
+          Action:
+          - ses:SendEmail
+          - ses:SendRawEmail
+          Resource: '*'
+      Events:
+        CaptchaApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /captcha
+            Method: get
+        SignUpApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /signup
+            Method: post
+        SignInApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /signin
+            Method: post
+        ForgotPasswordApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /forgot-password
+            Method: post
+        ResetPasswordApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /reset-password
+            Method: post
+        UpdateProfileApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /update-profile
+            Method: post
+        QuizSubmitApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /quiz-submit
+            Method: post
+        QuizGetApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /quiz-get
+            Method: get
+        RecommendRequestApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /recommend-request
+            Method: post
+        RecommendGetApi:
+          Type: Api
+          Properties:
+            RestApiId:
+              Ref: LifetimeGPSApi
+            Path: /recommend-get
+            Method: get
+    Metadata:
+      SamResourceId: AuthLambda
+Outputs:
+  ApiBaseUrl:
+    Value:
+      Fn::Sub: https://${LifetimeGPSApi}.execute-api.${AWS::Region}.amazonaws.com/Prod
+  UsersTableName:
+    Value:
+      Ref: UsersTable
+  QuizAnswersTableName:
+    Value:
+      Ref: QuizAnswersTable
+  RecommendationsTableName:
+    Value:
+      Ref: RecommendationsTable

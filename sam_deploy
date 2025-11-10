@@ -1,0 +1,75 @@
+./deploy.sh --reset
+
+
+
+
+
+
+to just updated
+=======================================================
+
+rm -rf .aws-sam
+
+aws cloudformation delete-stack --stack-name StudentsAPI
+
+
+sam build
+
+sam deploy \
+  --stack-name StudentsAPI \
+  --s3-bucket lifetime-gps-sam-deploy \
+  --region ap-southeast-2 \
+  --capabilities CAPABILITY_IAM \
+  --no-confirm-changeset \
+  --resolve-image-repos
+
+
+
+
+
+to create a fresh version
+========================================================
+
+rm -rf .aws-sam
+rm -f samconfig.toml
+
+
+if needed to drop tables :
+
+aws dynamodb delete-table --table-name Quizzes
+aws dynamodb delete-table --table-name Recommendations
+aws dynamodb delete-table --table-name Careers
+aws dynamodb delete-table --table-name Students
+
+aws cloudformation delete-stack --stack-name StudentsAPI
+
+
+sam build
+
+sam deploy \
+  --stack-name StudentsAPI \
+  --s3-bucket lifetime-gps-sam-deploy \
+  --region ap-southeast-2 \
+  --capabilities CAPABILITY_IAM \
+  --no-confirm-changeset \
+  --resolve-image-repos
+
+
+
+export QUIZ_TABLE=StudentsAPI-QuizTable-1N8MUHL9R4YNW
+
+python3 upload_quiz_data.py
+
+
+
+
+
+
+
+frontend
+
+npm install @mui/material @emotion/react @emotion/styled @mui/icons-material axios react-router-dom
+
+npm run build
+
+aws s3 sync build/ s3://lifetime-gps --deleterm -f samconfig.toml

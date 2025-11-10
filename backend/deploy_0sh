@@ -1,0 +1,84 @@
+#!/bin/bash
+
+set -e  # Exit immediately if a command fails
+
+STACK_NAME="StudentsAPI"
+REGION="ap-southeast-2"
+TABLE_NAME="Users"
+S3_BUCKET="lifetime-gps-sam-deploy"
+
+echo "🌍 Starting deployment for $STACK_NAME..."
+echo "--------------------------------------------"
+
+# ==============================
+# 🧹 CLEANUP
+# ==============================
+echo "🧹 Cleaning SAM build artifacts..."
+rm -rf .aws-sam
+rm -f samconfig.toml
+
+# ==============================
+# 🪓 DELETE DYNAMODB TABLE
+# ==============================
+echo "🪓 Checking for existing DynamoDB table: $TABLE_NAME..."
+if aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$REGION" >/dev/null 2>&1; then
+  echo "⚠️  Table '$TABLE_NAME' exists — deleting it..."
+  aws dynamodb delete-table --table-name "$TABLE_NAME" --region "$REGION"
+  echo "⏳ Waiting for table deletion to complete..."
+  aws dynamodb wait table-not-exists --table-name "$TABLE_NAME" --region "$REGION"
+  echo "✅ Table '$TABLE_NAME' deleted."
+else
+  echo "✅ No existing table found — skipping."
+fi
+
+# ==============================
+# ☁️ DELETE CLOUDFORMATION STACK (ASYNC)
+# ==============================
+echo "☁️ Checking for existing CloudFormation stack: $STACK_NAME..."
+if aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" >/dev/null 2>&1; then
+  echo "⚠️  Stack '$STACK_NAME' exists — deleting asynchronously..."
+  aws cloudformation delete-stack --stack-name "$STACK_NAME" --region "$REGION"
+
+  echo "⏳ Waiting up to 5 minutes for stack deletion to start..."
+  for i in {1..30}; do
+    STATUS=$(aws cloudformation describe-stacks \
+      --stack-name "$STACK_NAME" \
+      --region "$REGION" \
+      --query "Stacks[0].StackStatus" \
+      --output text 2>/dev/null || echo "DELETE_COMPLETE")
+
+    if [ "$STATUS" = "DELETE_COMPLETE" ]; then
+      echo "✅ Stack deleted successfully."
+      break
+    fi
+
+    echo "⌛ Stack deletion in progress... ($i/30)"
+    sleep 10
+  done
+
+  if [ "$STATUS" != "DELETE_COMPLETE" ]; then
+    echo "⚠️  Deletion still in progress after 5 minutes — continuing deployment anyway."
+  fi
+else
+  echo "✅ No existing stack found — skipping deletion."
+fi
+
+# ==============================
+# 🔧 BUILD
+# ==============================
+echo "🔧 Building project..."
+sam build
+
+# ==============================
+# 🚀 DEPLOY
+# ==============================
+echo "🚀 Deploying SAM stack..."
+sam deploy \
+  --stack-name "$STACK_NAME" \
+  --s3-bucket "$S3_BUCKET" \
+  --region "$REGION" \
+  --capabilities CAPABILITY_IAM \
+  --no-confirm-changeset \
+  --resolve-image-repos
+
+echo "🎉 Deployment completed successfully!"
